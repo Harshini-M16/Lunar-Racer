@@ -1006,6 +1006,7 @@
       this.unlockedLevel = 1;
       this.bestTimes = {};
       this.bestMedals = {};
+      this.muted = false;
       this.load();
     }
 
@@ -1013,6 +1014,7 @@
       this.unlockedLevel = 1;
       this.bestTimes = {};
       this.bestMedals = {};
+      this.muted = false;
       try {
         if (typeof window === "undefined" || !window.localStorage) return;
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1023,6 +1025,7 @@
         if (Number.isInteger(parsed.unlockedLevel)) {
           this.unlockedLevel = Math.max(1, Math.min(this.totalLevels, parsed.unlockedLevel));
         }
+        if (typeof parsed.muted === "boolean") this.muted = parsed.muted;
 
         if (parsed.bestTimes && typeof parsed.bestTimes === "object" && !Array.isArray(parsed.bestTimes)) {
           for (let id = 1; id <= this.totalLevels; id++) {
@@ -1052,6 +1055,7 @@
         this.unlockedLevel = 1;
         this.bestTimes = {};
         this.bestMedals = {};
+        this.muted = false;
       }
     }
 
@@ -1063,7 +1067,8 @@
           JSON.stringify({
             unlockedLevel: this.unlockedLevel,
             bestTimes: this.bestTimes,
-            bestMedals: this.bestMedals
+            bestMedals: this.bestMedals,
+            muted: this.muted
           })
         );
       } catch (_) {
@@ -1100,6 +1105,11 @@
 
     getMedalName(levelId) {
       return ["NO MEDAL", "BRONZE", "SILVER", "GOLD"][this.getBestMedal(levelId)];
+    }
+
+    setMuted(muted) {
+      this.muted = Boolean(muted);
+      this.save();
     }
   }
 
@@ -3454,6 +3464,7 @@
       this.levelIndex = 0;
       this.progress = new ProgressStore(LEVELS.length);
       this.audio = new AudioFX();
+      this.audio.muted = this.progress.muted;
       this.particles = new ParticleSystem();
       this.rover = new Rover(this.currentLevel);
       this.renderer = new Renderer(canvas);
@@ -3468,7 +3479,7 @@
           this.audio.unlock();
           this.restartLevel(this.levelIndex);
         },
-        onToggleMute: () => this.audio.toggleMute()
+        onToggleMute: () => this.toggleMute()
       });
 
       this.state = "title"; // "title" | "levelSelect" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
@@ -3494,6 +3505,11 @@
 
     get currentLevel() {
       return LEVELS[this.levelIndex];
+    }
+
+    toggleMute() {
+      const muted = this.audio.toggleMute();
+      this.progress.setMuted(muted);
     }
 
     toggleFullscreen() {
@@ -3548,7 +3564,7 @@
           else if (this.pauseSelection === 1) this.restartLevel(this.levelIndex);
           else this.openTitle();
         } else if (code === "KeyM") {
-          this.audio.toggleMute();
+          this.toggleMute();
         }
         return true;
       }
@@ -3560,7 +3576,7 @@
           if (this.titleSelection === 0) this.startFromTitle();
           else this.openLevelSelect();
         } else if (code === "KeyM") {
-          this.audio.toggleMute();
+          this.toggleMute();
         }
         return true;
       }
@@ -3570,7 +3586,7 @@
         if (code === "Escape" || code === "Backspace" || code === "KeyB") {
           this.openTitle();
         } else if (code === "KeyM") {
-          this.audio.toggleMute();
+          this.toggleMute();
         } else if (code === "ArrowLeft" || code === "KeyA" || code === "ArrowRight" || code === "KeyD") {
           if (this.levelSelectIndex < backIdx) {
             this.levelSelectIndex = this.levelSelectIndex % 2 === 0
