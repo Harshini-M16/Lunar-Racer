@@ -1163,6 +1163,12 @@
       this.muteBtnRect = null;
       this.menuBtnRect = null;
       this.menuHitboxes = [];
+      this.touchPointers = new Map();
+      this.touchControlRects = [];
+      this.touchControlsVisible = Boolean(
+        (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) ||
+        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+      );
       this.hoverPrimary = false;
       this.hoverSecondary = false;
       this.hoverMute = false;
@@ -1207,6 +1213,7 @@
       window.addEventListener("blur", () => {
         this.keys.clear();
         this.jumpPressed = false;
+        this.touchPointers.clear();
       });
 
       canvas.addEventListener("pointermove", (e) => {
@@ -1256,14 +1263,32 @@
         }
         if (this.muteBtnRect && this.pointInRect(pt, this.muteBtnRect)) {
           this.callbacks.onToggleMute();
+          return;
+        }
+        for (const control of this.touchControlRects) {
+          if (this.pointInRect(pt, control.rect)) {
+            this.touchPointers.set(e.pointerId, control.action);
+            if (control.action === "jump") this.jumpPressed = true;
+            if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+            e.preventDefault();
+            return;
+          }
         }
       });
+
+      const releasePointer = (e) => {
+        this.touchPointers.delete(e.pointerId);
+      };
+      canvas.addEventListener("pointerup", releasePointer);
+      canvas.addEventListener("pointercancel", releasePointer);
+      canvas.addEventListener("lostpointercapture", releasePointer);
     }
 
     clearOverlayButtons() {
       this.primaryBtnRect = null;
       this.secondaryBtnRect = null;
       this.menuHitboxes = [];
+      this.touchPointers.clear();
       this.hoverPrimary = false;
       this.hoverSecondary = false;
       this.hoverMenuItemId = null;
@@ -1283,11 +1308,11 @@
     }
 
     isAccelerating() {
-      return this.keys.has("ArrowRight") || this.keys.has("KeyD");
+      return this.keys.has("ArrowRight") || this.keys.has("KeyD") || [...this.touchPointers.values()].includes("accelerate");
     }
 
     isBraking() {
-      return this.keys.has("ArrowLeft") || this.keys.has("KeyA");
+      return this.keys.has("ArrowLeft") || this.keys.has("KeyA") || [...this.touchPointers.values()].includes("brake");
     }
 
     consumeJumpPressed() {
@@ -1858,6 +1883,7 @@
       const ctx = this.ctx;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       input.menuHitboxes = [];
+      input.touchControlRects = [];
 
       if (game.state === "title") {
         input.muteBtnRect = null;
@@ -1909,6 +1935,10 @@
       ctx.restore();
 
       this.drawHUD(ctx, game, input);
+
+      if (input.touchControlsVisible && (game.state === "ready" || game.state === "playing")) {
+        this.drawTouchControls(ctx, input);
+      }
 
       if (game.bannerTimer > 0) {
         this.drawStatusBanner(ctx, game.bannerText, game.bannerColor, game.bannerTimer);
@@ -2847,6 +2877,34 @@
         : ((game.state === "ready" || game.state === "playing") ? "PAUSE" : "MENU");
       ctx.fillText(menuLabel, menuRect.x + menuRect.w / 2, 46);
 
+      ctx.restore();
+    }
+
+    drawTouchControls(ctx, input) {
+      const controls = [
+        { action: "brake", label: "BRAKE", rect: { x: 24, y: 620, w: 106, h: 72 } },
+        { action: "accelerate", label: "DRIVE", rect: { x: 142, y: 620, w: 106, h: 72 } },
+        { action: "jump", label: "JUMP", rect: { x: 1115, y: 620, w: 140, h: 72 } }
+      ];
+      input.touchControlRects = controls;
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const control of controls) {
+        const pressed = [...input.touchPointers.values()].includes(control.action);
+        ctx.fillStyle = pressed ? "rgba(14, 165, 233, 0.72)" : "rgba(15, 23, 42, 0.58)";
+        ctx.strokeStyle = pressed ? "rgba(125, 211, 252, 0.95)" : "rgba(226, 232, 240, 0.5)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(control.rect.x, control.rect.y, control.rect.w, control.rect.h, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 14px 'Segoe UI', sans-serif";
+        ctx.fillText(control.label, control.rect.x + control.rect.w / 2, control.rect.y + control.rect.h / 2);
+      }
       ctx.restore();
     }
 
