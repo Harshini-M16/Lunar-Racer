@@ -2108,6 +2108,14 @@
         return;
       }
 
+      if (game.state === "about") {
+        input.muteBtnRect = null;
+        input.menuBtnRect = null;
+        input.clearOverlayButtons();
+        this.drawAboutScreen(ctx, game, input);
+        return;
+      }
+
       const level = game.currentLevel;
       const backdrop = this.backdrops[game.levelIndex] || this.backdrops[0];
 
@@ -3420,9 +3428,9 @@
       // Center Title Card
       ctx.save();
       const cardW = 540;
-      const cardH = 410;
+      const cardH = 480;
       const cardX = (WIDTH - cardW) / 2;
-      const cardY = 102;
+      const cardY = 82;
 
       ctx.fillStyle = "rgba(10, 16, 32, 0.88)";
       ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
@@ -3498,6 +3506,13 @@
           y: cardY + 326,
           onClick: () => game.openResetConfirm(),
           onHover: () => { game.titleSelection = 3; }
+        },
+        {
+          id: "title-about",
+          label: "About Lunar Racer",
+          y: cardY + 384,
+          onClick: () => game.openAbout(),
+          onHover: () => { game.titleSelection = 4; }
         }
       ];
 
@@ -3523,7 +3538,57 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 386);
+      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 454);
+      ctx.restore();
+    }
+
+    drawAboutScreen(ctx, game, input) {
+      const theme = LEVELS[0].theme;
+      this.drawSpaceSky(ctx, theme, this.backdrops[0], game.globalTime);
+      this.drawDistantMountains(ctx, theme, this.backdrops[0]);
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 7, 15, 0.5)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const panel = { x: WIDTH / 2 - 310, y: 110, w: 620, h: 500 };
+      ctx.fillStyle = "rgba(10, 16, 32, 0.95)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(panel.x, panel.y, panel.w, panel.h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "900 38px 'Segoe UI', sans-serif";
+      ctx.fillText("LUNAR RACER", WIDTH / 2, panel.y + 62);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 15px 'Segoe UI', sans-serif";
+      ctx.fillText("A low-gravity rover racing game built with Canvas and JavaScript.", WIDTH / 2, panel.y + 96);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 17px 'Segoe UI', sans-serif";
+      ctx.fillText("10 handcrafted lunar courses", WIDTH / 2, panel.y + 147);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 13px 'Segoe UI', sans-serif";
+      ctx.fillText("Race crater gaps, collect beacons, and dodge moving hazards.", WIDTH / 2, panel.y + 176);
+      ctx.fillText("Keyboard: ← / → or A / D drive  •  Space / W / ↑ jump  •  Esc or P pause", WIDTH / 2, panel.y + 224);
+      ctx.fillText("Touch controls and gamepads are also supported.", WIDTH / 2, panel.y + 252);
+      ctx.fillStyle = "#7dd3fc";
+      ctx.font = "700 14px 'Segoe UI', sans-serif";
+      ctx.fillText("Created by Harshini-M16", WIDTH / 2, panel.y + 310);
+
+      const backRect = { x: WIDTH / 2 - 130, y: panel.y + panel.h - 64, w: 260, h: 42 };
+      input.menuHitboxes.push({ id: "about-back", rect: backRect, onClick: () => game.openTitle() });
+      ctx.fillStyle = input.hoverMenuItemId === "about-back" ? "#0369a1" : "rgba(30, 41, 59, 0.92)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(backRect.x, backRect.y, backRect.w, backRect.h, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 14px 'Segoe UI', sans-serif";
+      ctx.fillText("Back to Title (Esc)", WIDTH / 2, backRect.y + 26);
       ctx.restore();
     }
 
@@ -3822,7 +3887,7 @@
         onToggleMute: () => this.toggleMute()
       });
 
-      this.state = "title"; // "title" | "levelSelect" | "stats" | "resetConfirm" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
+      this.state = "title"; // "title" | "levelSelect" | "stats" | "resetConfirm" | "about" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
       this.titleSelection = 0;
       this.resetSelection = 1;
       this.levelSelectIndex = Math.max(0, this.progress.unlockedLevel - 1);
@@ -3917,6 +3982,11 @@
       this.state = "stats";
     }
 
+    openAbout() {
+      this.input.clearOverlayButtons();
+      this.state = "about";
+    }
+
     openResetConfirm() {
       this.input.clearOverlayButtons();
       this.resetSelection = 1;
@@ -3964,12 +4034,13 @@
 
       if (this.state === "title") {
         if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.titleSelection = (this.titleSelection + 1) % 4;
+          this.titleSelection = (this.titleSelection + 1) % 5;
         } else if (code === "Enter" || code === "Space") {
           if (this.titleSelection === 0) this.startFromTitle();
           else if (this.titleSelection === 1) this.openLevelSelect();
           else if (this.titleSelection === 2) this.openStats();
-          else this.openResetConfirm();
+          else if (this.titleSelection === 3) this.openResetConfirm();
+          else this.openAbout();
         } else if (code === "KeyM") {
           this.toggleMute();
         }
@@ -3977,6 +4048,13 @@
       }
 
       if (this.state === "stats") {
+        if (code === "Escape" || code === "Backspace" || code === "KeyB" || code === "Enter" || code === "Space") {
+          this.openTitle();
+        }
+        return true;
+      }
+
+      if (this.state === "about") {
         if (code === "Escape" || code === "Backspace" || code === "KeyB" || code === "Enter" || code === "Space") {
           this.openTitle();
         }
