@@ -1176,6 +1176,15 @@
       this.volume = Math.max(0, Math.min(1, Number(volume) || 0));
       this.save();
     }
+
+    resetRecords() {
+      this.unlockedLevel = 1;
+      this.bestTimes = {};
+      this.bestMedals = {};
+      this.bestTopSpeeds = {};
+      this.crashCounts = {};
+      this.save();
+    }
   }
 
   class AudioFX {
@@ -2067,6 +2076,14 @@
         input.menuBtnRect = null;
         input.clearOverlayButtons();
         this.drawStatsScreen(ctx, game, input);
+        return;
+      }
+
+      if (game.state === "resetConfirm") {
+        input.muteBtnRect = null;
+        input.menuBtnRect = null;
+        input.clearOverlayButtons();
+        this.drawResetConfirmScreen(ctx, game, input);
         return;
       }
 
@@ -3406,6 +3423,13 @@
           y: cardY + 268,
           onClick: () => game.openStats(),
           onHover: () => { game.titleSelection = 2; }
+        },
+        {
+          id: "title-reset",
+          label: "Reset Saved Progress",
+          y: cardY + 326,
+          onClick: () => game.openResetConfirm(),
+          onHover: () => { game.titleSelection = 3; }
         }
       ];
 
@@ -3432,6 +3456,59 @@
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
       ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 386);
+      ctx.restore();
+    }
+
+    drawResetConfirmScreen(ctx, game, input) {
+      const theme = LEVELS[0].theme;
+      this.drawSpaceSky(ctx, theme, this.backdrops[0], game.globalTime);
+      this.drawDistantMountains(ctx, theme, this.backdrops[0]);
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 7, 15, 0.62)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const card = { x: WIDTH / 2 - 270, y: 190, w: 540, h: 340 };
+      ctx.fillStyle = "rgba(15, 23, 42, 0.97)";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(card.x, card.y, card.w, card.h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "800 27px 'Segoe UI', sans-serif";
+      ctx.fillText("RESET SAVED PROGRESS?", WIDTH / 2, card.y + 58);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 14px 'Segoe UI', sans-serif";
+      ctx.fillText("Level unlocks, medals, and records will be cleared.", WIDTH / 2, card.y + 94);
+
+      const buttons = [
+        { id: "reset-yes", label: "Yes, Reset Progress", x: WIDTH / 2 - 216, action: () => game.resetProgress() },
+        { id: "reset-no", label: "Cancel", x: WIDTH / 2 + 16, action: () => game.openTitle() }
+      ];
+      buttons.forEach((button, idx) => {
+        const rect = { x: button.x, y: card.y + 154, w: 200, h: 48 };
+        input.menuHitboxes.push({ id: button.id, rect, onClick: button.action, onHover: () => { game.resetSelection = idx; } });
+        const selected = game.resetSelection === idx || input.hoverMenuItemId === button.id;
+        ctx.fillStyle = idx === 0
+          ? (selected ? "#b91c1c" : "#7f1d1d")
+          : (selected ? "#0369a1" : "#334155");
+        ctx.strokeStyle = selected ? "#f8fafc" : "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = selected ? 2 : 1;
+        ctx.beginPath();
+        ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 14px 'Segoe UI', sans-serif";
+        ctx.fillText(button.label, rect.x + rect.w / 2, rect.y + 29);
+      });
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 12px 'Segoe UI', sans-serif";
+      ctx.fillText("← / →: Choose   •   Enter: Confirm   •   Esc: Cancel", WIDTH / 2, card.y + 270);
       ctx.restore();
     }
 
@@ -3671,8 +3748,9 @@
         onToggleMute: () => this.toggleMute()
       });
 
-      this.state = "title"; // "title" | "levelSelect" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
+      this.state = "title"; // "title" | "levelSelect" | "stats" | "resetConfirm" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
       this.titleSelection = 0;
+      this.resetSelection = 1;
       this.levelSelectIndex = Math.max(0, this.progress.unlockedLevel - 1);
       this.pauseSelection = 0;
       this.pauseReturnState = "playing";
@@ -3761,6 +3839,18 @@
       this.state = "stats";
     }
 
+    openResetConfirm() {
+      this.input.clearOverlayButtons();
+      this.resetSelection = 1;
+      this.state = "resetConfirm";
+    }
+
+    resetProgress() {
+      this.progress.resetRecords();
+      this.levelSelectIndex = 0;
+      this.openTitle();
+    }
+
     startFromTitle() {
       this.audio.unlock();
       const targetIdx = Math.min(LEVELS.length - 1, Math.max(0, this.progress.unlockedLevel - 1));
@@ -3791,11 +3881,12 @@
 
       if (this.state === "title") {
         if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.titleSelection = (this.titleSelection + 1) % 3;
+          this.titleSelection = (this.titleSelection + 1) % 4;
         } else if (code === "Enter" || code === "Space") {
           if (this.titleSelection === 0) this.startFromTitle();
           else if (this.titleSelection === 1) this.openLevelSelect();
-          else this.openStats();
+          else if (this.titleSelection === 2) this.openStats();
+          else this.openResetConfirm();
         } else if (code === "KeyM") {
           this.toggleMute();
         }
@@ -3805,6 +3896,18 @@
       if (this.state === "stats") {
         if (code === "Escape" || code === "Backspace" || code === "KeyB" || code === "Enter" || code === "Space") {
           this.openTitle();
+        }
+        return true;
+      }
+
+      if (this.state === "resetConfirm") {
+        if (code === "Escape" || code === "Backspace" || code === "KeyB") {
+          this.openTitle();
+        } else if (code === "ArrowLeft" || code === "KeyA" || code === "ArrowRight" || code === "KeyD") {
+          this.resetSelection = this.resetSelection === 0 ? 1 : 0;
+        } else if (code === "Enter" || code === "Space") {
+          if (this.resetSelection === 0) this.resetProgress();
+          else this.openTitle();
         }
         return true;
       }
