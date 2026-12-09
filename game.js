@@ -1946,6 +1946,8 @@
 
       if (game.state === "ready") {
         this.drawReadyHint(ctx, level, game.globalTime);
+      } else if (game.state === "countdown") {
+        this.drawCountdown(ctx, game.countdownRemaining);
       } else if (game.state === "crashed" || game.state === "complete") {
         this.drawEndOverlay(ctx, game, input);
       } else if (game.state === "paused") {
@@ -2908,6 +2910,28 @@
       ctx.restore();
     }
 
+    drawCountdown(ctx, remaining) {
+      const label = remaining > 3 ? "3" : remaining > 2 ? "2" : remaining > 1 ? "1" : "GO!";
+      ctx.save();
+      ctx.fillStyle = "rgba(3, 7, 18, 0.48)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(WIDTH / 2 - 112, HEIGHT / 2 - 104, 224, 208, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "700 14px 'Segoe UI', sans-serif";
+      ctx.fillText("GET READY", WIDTH / 2, HEIGHT / 2 - 48);
+      ctx.fillStyle = label === "GO!" ? "#4ade80" : "#f8fafc";
+      ctx.font = "900 86px 'Segoe UI', sans-serif";
+      ctx.fillText(label, WIDTH / 2, HEIGHT / 2 + 43);
+      ctx.restore();
+    }
+
 
     drawStatusBanner(ctx, text, color, timer) {
       const alpha = Math.min(1, timer * 2);
@@ -3374,11 +3398,12 @@
         onToggleMute: () => this.audio.toggleMute()
       });
 
-      this.state = "title"; // "title" | "levelSelect" | "ready" | "playing" | "paused" | "crashed" | "complete"
+      this.state = "title"; // "title" | "levelSelect" | "ready" | "countdown" | "playing" | "paused" | "crashed" | "complete"
       this.titleSelection = 0;
       this.levelSelectIndex = Math.max(0, this.progress.unlockedLevel - 1);
       this.pauseSelection = 0;
       this.pauseReturnState = "playing";
+      this.countdownRemaining = 0;
       this.elapsedTime = 0;
       this.globalTime = 0;
       this.endTimer = 0;
@@ -3514,7 +3539,7 @@
     togglePause() {
       if (this.state === "paused") {
         this.resumeFromPause();
-      } else if (this.state === "ready" || this.state === "playing") {
+      } else if (this.state === "ready" || this.state === "countdown" || this.state === "playing") {
         this.pauseReturnState = this.state;
         this.pauseSelection = 0;
         this.input.jumpPressed = false;
@@ -3527,7 +3552,9 @@
 
     resumeFromPause() {
       if (this.state !== "paused") return;
-      this.state = this.pauseReturnState === "ready" ? "ready" : "playing";
+      this.state = this.pauseReturnState === "ready" || this.pauseReturnState === "countdown"
+        ? this.pauseReturnState
+        : "playing";
       this.input.keys.clear();
       this.input.jumpPressed = false;
       this.input.clearOverlayButtons();
@@ -3622,6 +3649,7 @@
       this.input.clearOverlayButtons();
       this.input.jumpPressed = false;
       this.state = "ready";
+      this.countdownRemaining = 0;
       this.elapsedTime = 0;
       this.endTimer = 0;
       this.shakeTime = 0;
@@ -3649,8 +3677,15 @@
           this.input.jumpPressed;
         if (started) {
           this.audio.unlock();
-          this.state = "playing";
+          this.state = "countdown";
+          this.countdownRemaining = 3.5;
+          this.input.jumpPressed = false;
         }
+      }
+
+      if (this.state === "countdown") {
+        this.countdownRemaining = Math.max(0, this.countdownRemaining - dt);
+        if (this.countdownRemaining <= 0) this.state = "playing";
       }
 
       if (this.state === "playing") {
