@@ -3490,6 +3490,12 @@
           ctx.fillStyle = "#fef08a";
           ctx.font = "700 14px 'Segoe UI', sans-serif";
           ctx.fillText(`BEST ${bestTime.toFixed(2)}s`, rx + colW - 18, ry + 40);
+          const bestSpeed = game.progress.getBestTopSpeed(lvl.id);
+          if (bestSpeed !== null) {
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "600 11px 'Segoe UI', sans-serif";
+            ctx.fillText(`TOP ${Math.round(bestSpeed * 0.18)} km/h`, rx + colW - 18, ry + 56);
+          }
         } else {
           ctx.fillStyle = "#38bdf8";
           ctx.fillText("UNLOCKED — Ready to launch", rx + 18, ry + 50);
