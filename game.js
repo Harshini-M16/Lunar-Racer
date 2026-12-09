@@ -3791,8 +3791,8 @@
       this.lastFrameTime = performance.now();
 
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && this.state === "playing") {
-          this.pauseReturnState = "playing";
+        if (document.hidden && (this.state === "playing" || this.state === "countdown")) {
+          this.pauseReturnState = this.state;
           this.pauseSelection = 0;
           this.input.jumpPressed = false;
           this.input.clearOverlayButtons();
