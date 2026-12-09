@@ -1007,6 +1007,7 @@
       this.bestTimes = {};
       this.bestMedals = {};
       this.bestTopSpeeds = {};
+      this.crashCounts = {};
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
@@ -1018,6 +1019,7 @@
       this.bestTimes = {};
       this.bestMedals = {};
       this.bestTopSpeeds = {};
+      this.crashCounts = {};
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
@@ -1062,6 +1064,12 @@
             }
           }
         }
+        if (parsed.crashCounts && typeof parsed.crashCounts === "object" && !Array.isArray(parsed.crashCounts)) {
+          for (let id = 1; id <= this.totalLevels; id++) {
+            const count = parsed.crashCounts[String(id)];
+            if (Number.isInteger(count) && count >= 0) this.crashCounts[String(id)] = count;
+          }
+        }
         for (let id = 1; id <= this.totalLevels; id++) {
           const key = String(id);
           if (this.bestMedals[key] === undefined && this.bestTimes[key] !== undefined) {
@@ -1074,6 +1082,7 @@
         this.bestTimes = {};
         this.bestMedals = {};
         this.bestTopSpeeds = {};
+        this.crashCounts = {};
         this.muted = false;
         this.reducedMotion = false;
         this.volume = 0.7;
@@ -1090,6 +1099,7 @@
             bestTimes: this.bestTimes,
             bestMedals: this.bestMedals,
             bestTopSpeeds: this.bestTopSpeeds,
+            crashCounts: this.crashCounts,
             muted: this.muted,
             reducedMotion: this.reducedMotion,
             volume: this.volume
@@ -1131,6 +1141,17 @@
 
     getBestTopSpeed(levelId) {
       return this.bestTopSpeeds[String(levelId)] ?? null;
+    }
+
+    recordCrash(levelId) {
+      const key = String(levelId);
+      this.crashCounts[key] = (this.crashCounts[key] || 0) + 1;
+      this.save();
+      return this.crashCounts[key];
+    }
+
+    getCrashCount(levelId) {
+      return this.crashCounts[String(levelId)] ?? 0;
     }
 
     getBestMedal(levelId) {
@@ -3146,7 +3167,7 @@
         const bestSpeedKmh = Math.round((game.progress.getBestTopSpeed(game.currentLevel.id) || 0) * 0.18);
         ctx.fillText(`PERSONAL BEST SPEED: ${bestSpeedKmh} km/h`, WIDTH / 2, cardY + 158);
       } else {
-        ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 141);
+        ctx.fillText(`CRASH #${game.progress.getCrashCount(game.currentLevel.id)}  •  TIME: ${game.elapsedTime.toFixed(2)}s  •  TOP: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 141);
       }
 
       if (isWin || canRetryCheckpoint) {
@@ -3890,6 +3911,7 @@
             );
           },
           onCrash: (reason) => {
+            this.progress.recordCrash(this.currentLevel.id);
             this.state = "crashed";
             this.crashReason = reason;
             this.endTimer = 0;
