@@ -4,6 +4,13 @@
   const WIDTH = 1280;
   const HEIGHT = 720;
 
+  const ROVER_PAINTS = [
+    { name: "CYAN", accent: "#f59e0b", trim: "#0ea5e9" },
+    { name: "ORANGE", accent: "#fb923c", trim: "#f97316" },
+    { name: "EMERALD", accent: "#34d399", trim: "#10b981" },
+    { name: "VIOLET", accent: "#c4b5fd", trim: "#8b5cf6" }
+  ];
+
   const CONFIG = {
     gravity: 300,           // Low lunar gravity (px/s^2) for long, floaty arcs
     maxForwardSpeed: 275,   // Top rover speed (px/s)
@@ -1011,6 +1018,7 @@
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
+      this.roverPaint = 0;
       this.load();
     }
 
@@ -1023,6 +1031,7 @@
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
+      this.roverPaint = 0;
       try {
         if (typeof window === "undefined" || !window.localStorage) return;
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1037,6 +1046,9 @@
         if (typeof parsed.reducedMotion === "boolean") this.reducedMotion = parsed.reducedMotion;
         if (typeof parsed.volume === "number" && Number.isFinite(parsed.volume)) {
           this.volume = Math.max(0, Math.min(1, parsed.volume));
+        }
+        if (Number.isInteger(parsed.roverPaint) && parsed.roverPaint >= 0 && parsed.roverPaint < ROVER_PAINTS.length) {
+          this.roverPaint = parsed.roverPaint;
         }
 
         if (parsed.bestTimes && typeof parsed.bestTimes === "object" && !Array.isArray(parsed.bestTimes)) {
@@ -1086,6 +1098,7 @@
         this.muted = false;
         this.reducedMotion = false;
         this.volume = 0.7;
+        this.roverPaint = 0;
       }
     }
 
@@ -1102,7 +1115,8 @@
             crashCounts: this.crashCounts,
             muted: this.muted,
             reducedMotion: this.reducedMotion,
-            volume: this.volume
+            volume: this.volume,
+            roverPaint: this.roverPaint
           })
         );
       } catch (_) {
@@ -1174,6 +1188,11 @@
 
     setVolume(volume) {
       this.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+      this.save();
+    }
+
+    setRoverPaint(index) {
+      this.roverPaint = ((index % ROVER_PAINTS.length) + ROVER_PAINTS.length) % ROVER_PAINTS.length;
       this.save();
     }
 
@@ -2117,7 +2136,7 @@
         this.drawTargets(ctx, level, game.collectedTargets, game.globalTime);
       }
       this.drawFinishLine(ctx, level, game.globalTime, !game.areAllTargetsCollected());
-      this.drawRover(ctx, game.rover, game.state);
+      this.drawRover(ctx, game.rover, game.state, ROVER_PAINTS[game.progress.roverPaint]);
       if (!game.progress.reducedMotion) game.particles.draw(ctx);
 
       ctx.restore();
@@ -2856,7 +2875,7 @@
       ctx.fillText(isLocked ? "LOCKED" : "FINISH", fx + 12, fy + 22);
     }
 
-    drawRover(ctx, rover, state) {
+    drawRover(ctx, rover, state, paint = ROVER_PAINTS[0]) {
       ctx.save();
       ctx.translate(rover.x, rover.y - 8 + rover.suspensionOffset);
       ctx.rotate(rover.angle);
@@ -2894,7 +2913,7 @@
       ctx.lineTo(10, -11);
       ctx.stroke();
 
-      ctx.fillStyle = "#f59e0b";
+      ctx.fillStyle = paint.accent;
       ctx.fillRect(-20, -12, 40, 5);
 
       ctx.fillStyle = state === "crashed" ? "#cbd5e1" : "#f8fafc";
@@ -2905,7 +2924,7 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.fillStyle = "#0ea5e9";
+      ctx.fillStyle = paint.trim;
       ctx.fillRect(-19, -15, 34, 3);
 
       ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
@@ -3316,6 +3335,7 @@
         { label: `Restart Level ${game.currentLevel.id}`, action: () => game.restartLevel(game.levelIndex) },
         { label: `Reduced Motion: ${game.progress.reducedMotion ? "ON" : "OFF"}`, action: () => game.toggleReducedMotion() },
         { label: `SFX Volume: ${Math.round(game.progress.volume * 100)}%`, action: () => game.adjustVolume(0.1) },
+        { label: `Rover Paint: ${ROVER_PAINTS[game.progress.roverPaint].name}`, action: () => game.cycleRoverPaint(1) },
         { label: "Return to Title", action: () => game.openTitle() }
       ];
       options.forEach((option, idx) => {
@@ -3365,7 +3385,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("↑ / ↓: Select   •   ← / →: Adjust volume   •   Esc: Resume", WIDTH / 2, card.y + card.h - 18);
+      ctx.fillText("↑ / ↓: Select   •   ← / →: Adjust setting   •   Esc: Resume", WIDTH / 2, card.y + card.h - 18);
       ctx.restore();
     }
 
@@ -3393,7 +3413,8 @@
       this.drawRover(
         ctx,
         { x: 240, y: 540, angle: -0.03, wheelAngle: game.globalTime * 0.4, suspensionOffset: 0 },
-        "ready"
+        "ready",
+        ROVER_PAINTS[game.progress.roverPaint]
       );
 
       // Center Title Card
@@ -3852,6 +3873,10 @@
       this.audio.volume = this.progress.volume;
     }
 
+    cycleRoverPaint(direction) {
+      this.progress.setRoverPaint(this.progress.roverPaint + direction);
+    }
+
     toggleFullscreen() {
       const shell = this.input.canvas.closest(".game-shell") || this.input.canvas;
       if (document.fullscreenElement) {
@@ -3915,16 +3940,21 @@
         if (code === "Escape" || code === "KeyP") {
           this.resumeFromPause();
         } else if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.pauseSelection = (this.pauseSelection + 1) % 5;
+          this.pauseSelection = (this.pauseSelection + 1) % 6;
         } else if (this.pauseSelection === 3 && (code === "ArrowLeft" || code === "KeyA")) {
           this.adjustVolume(-0.1);
         } else if (this.pauseSelection === 3 && (code === "ArrowRight" || code === "KeyD")) {
           this.adjustVolume(0.1);
+        } else if (this.pauseSelection === 4 && (code === "ArrowLeft" || code === "KeyA")) {
+          this.cycleRoverPaint(-1);
+        } else if (this.pauseSelection === 4 && (code === "ArrowRight" || code === "KeyD")) {
+          this.cycleRoverPaint(1);
         } else if (code === "Enter" || code === "Space") {
           if (this.pauseSelection === 0) this.resumeFromPause();
           else if (this.pauseSelection === 1) this.restartLevel(this.levelIndex);
           else if (this.pauseSelection === 2) this.toggleReducedMotion();
           else if (this.pauseSelection === 3) this.adjustVolume(0.1);
+          else if (this.pauseSelection === 4) this.cycleRoverPaint(1);
           else this.openTitle();
         } else if (code === "KeyM") {
           this.toggleMute();
