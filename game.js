@@ -1195,6 +1195,9 @@
       this.menuHitboxes = [];
       this.touchPointers = new Map();
       this.touchControlRects = [];
+      this.gamepadAccelerate = false;
+      this.gamepadBrake = false;
+      this.gamepadJumpWasDown = false;
       this.touchControlsVisible = Boolean(
         (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) ||
         (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
@@ -1338,11 +1341,38 @@
     }
 
     isAccelerating() {
-      return this.keys.has("ArrowRight") || this.keys.has("KeyD") || [...this.touchPointers.values()].includes("accelerate");
+      return this.keys.has("ArrowRight") || this.keys.has("KeyD") || this.gamepadAccelerate || [...this.touchPointers.values()].includes("accelerate");
     }
 
     isBraking() {
-      return this.keys.has("ArrowLeft") || this.keys.has("KeyA") || [...this.touchPointers.values()].includes("brake");
+      return this.keys.has("ArrowLeft") || this.keys.has("KeyA") || this.gamepadBrake || [...this.touchPointers.values()].includes("brake");
+    }
+
+    updateGamepad() {
+      if (!navigator.getGamepads) return;
+      let pad = null;
+      try {
+        pad = Array.from(navigator.getGamepads()).find((item) => item && item.connected);
+      } catch (_) {
+        return;
+      }
+      if (!pad) {
+        this.gamepadAccelerate = false;
+        this.gamepadBrake = false;
+        this.gamepadJumpWasDown = false;
+        return;
+      }
+
+      const axis = pad.axes && Number.isFinite(pad.axes[0]) ? pad.axes[0] : 0;
+      const buttons = pad.buttons || [];
+      const pressed = (index) => Boolean(buttons[index] && buttons[index].pressed);
+      const value = (index) => buttons[index] && Number.isFinite(buttons[index].value) ? buttons[index].value : 0;
+      this.gamepadAccelerate = axis > 0.25 || pressed(7) || value(7) > 0.2;
+      this.gamepadBrake = axis < -0.25 || pressed(6) || value(6) > 0.2;
+
+      const jumpDown = pressed(0);
+      if (jumpDown && !this.gamepadJumpWasDown) this.jumpPressed = true;
+      this.gamepadJumpWasDown = jumpDown;
     }
 
     consumeJumpPressed() {
@@ -3705,6 +3735,7 @@
     update(dt) {
       if (this.state === "paused") return;
 
+      this.input.updateGamepad();
       this.globalTime += dt;
       if (this.shakeTime > 0) {
         this.shakeTime = Math.max(0, this.shakeTime - dt);
