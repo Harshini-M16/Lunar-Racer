@@ -1005,12 +1005,14 @@
       this.totalLevels = totalLevels;
       this.unlockedLevel = 1;
       this.bestTimes = {};
+      this.bestMedals = {};
       this.load();
     }
 
     load() {
       this.unlockedLevel = 1;
       this.bestTimes = {};
+      this.bestMedals = {};
       try {
         if (typeof window === "undefined" || !window.localStorage) return;
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1030,9 +1032,26 @@
             }
           }
         }
+
+        if (parsed.bestMedals && typeof parsed.bestMedals === "object" && !Array.isArray(parsed.bestMedals)) {
+          for (let id = 1; id <= this.totalLevels; id++) {
+            const rank = parsed.bestMedals[String(id)];
+            if (Number.isInteger(rank) && rank >= 1 && rank <= 3) {
+              this.bestMedals[String(id)] = rank;
+            }
+          }
+        }
+        for (let id = 1; id <= this.totalLevels; id++) {
+          const key = String(id);
+          if (this.bestMedals[key] === undefined && this.bestTimes[key] !== undefined) {
+            const best = this.bestTimes[key];
+            this.bestMedals[key] = best <= 6 ? 3 : (best <= 10 ? 2 : 1);
+          }
+        }
       } catch (_) {
         this.unlockedLevel = 1;
         this.bestTimes = {};
+        this.bestMedals = {};
       }
     }
 
@@ -1043,7 +1062,8 @@
           STORAGE_KEY,
           JSON.stringify({
             unlockedLevel: this.unlockedLevel,
-            bestTimes: this.bestTimes
+            bestTimes: this.bestTimes,
+            bestMedals: this.bestMedals
           })
         );
       } catch (_) {
@@ -1054,6 +1074,8 @@
     recordCompletion(levelId, timeSec) {
       const key = String(levelId);
       if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec > 0) {
+        const medalRank = timeSec <= 6 ? 3 : (timeSec <= 10 ? 2 : 1);
+        this.bestMedals[key] = Math.max(this.bestMedals[key] || 0, medalRank);
         if (this.bestTimes[key] === undefined || timeSec < this.bestTimes[key]) {
           this.bestTimes[key] = Number(timeSec.toFixed(2));
         }
@@ -1070,6 +1092,14 @@
 
     getBestTime(levelId) {
       return this.bestTimes[String(levelId)] ?? null;
+    }
+
+    getBestMedal(levelId) {
+      return this.bestMedals[String(levelId)] ?? 0;
+    }
+
+    getMedalName(levelId) {
+      return ["NO MEDAL", "BRONZE", "SILVER", "GOLD"][this.getBestMedal(levelId)];
     }
   }
 
@@ -3018,7 +3048,18 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "600 12px 'Segoe UI', sans-serif";
-      ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 141);
+      if (isWin) {
+        const medalName = game.progress.getMedalName(game.currentLevel.id);
+        const medalColor = medalName === "GOLD" ? "#facc15" : (medalName === "SILVER" ? "#cbd5e1" : "#fb923c");
+        ctx.fillStyle = medalColor;
+        ctx.font = "800 12px 'Segoe UI', sans-serif";
+        ctx.fillText(`${medalName} MEDAL  •  GOLD ≤ 6s  •  SILVER ≤ 10s`, WIDTH / 2, cardY + 128);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 12px 'Segoe UI', sans-serif";
+        ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 148);
+      } else {
+        ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 141);
+      }
 
       if (isWin || canRetryCheckpoint) {
         const btnW = 216;
@@ -3330,8 +3371,10 @@
           ctx.textAlign = "right";
           ctx.fillText("LOCKED", rx + colW - 18, ry + 40);
         } else if (bestTime !== null) {
-          ctx.fillStyle = "#34d399";
-          ctx.fillText("COMPLETED", rx + 18, ry + 50);
+          const medalRank = game.progress.getBestMedal(lvl.id);
+          const medalName = game.progress.getMedalName(lvl.id);
+          ctx.fillStyle = medalRank === 3 ? "#facc15" : (medalRank === 2 ? "#cbd5e1" : "#fb923c");
+          ctx.fillText(`${medalName} MEDAL`, rx + 18, ry + 50);
           ctx.textAlign = "right";
           ctx.fillStyle = "#fef08a";
           ctx.font = "700 14px 'Segoe UI', sans-serif";
