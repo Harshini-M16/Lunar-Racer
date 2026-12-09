@@ -1007,6 +1007,7 @@
       this.bestTimes = {};
       this.bestMedals = {};
       this.muted = false;
+      this.reducedMotion = false;
       this.load();
     }
 
@@ -1015,6 +1016,7 @@
       this.bestTimes = {};
       this.bestMedals = {};
       this.muted = false;
+      this.reducedMotion = false;
       try {
         if (typeof window === "undefined" || !window.localStorage) return;
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1026,6 +1028,7 @@
           this.unlockedLevel = Math.max(1, Math.min(this.totalLevels, parsed.unlockedLevel));
         }
         if (typeof parsed.muted === "boolean") this.muted = parsed.muted;
+        if (typeof parsed.reducedMotion === "boolean") this.reducedMotion = parsed.reducedMotion;
 
         if (parsed.bestTimes && typeof parsed.bestTimes === "object" && !Array.isArray(parsed.bestTimes)) {
           for (let id = 1; id <= this.totalLevels; id++) {
@@ -1056,6 +1059,7 @@
         this.bestTimes = {};
         this.bestMedals = {};
         this.muted = false;
+        this.reducedMotion = false;
       }
     }
 
@@ -1068,7 +1072,8 @@
             unlockedLevel: this.unlockedLevel,
             bestTimes: this.bestTimes,
             bestMedals: this.bestMedals,
-            muted: this.muted
+            muted: this.muted,
+            reducedMotion: this.reducedMotion
           })
         );
       } catch (_) {
@@ -1109,6 +1114,11 @@
 
     setMuted(muted) {
       this.muted = Boolean(muted);
+      this.save();
+    }
+
+    setReducedMotion(enabled) {
+      this.reducedMotion = Boolean(enabled);
       this.save();
     }
   }
@@ -1975,7 +1985,7 @@
       const backdrop = this.backdrops[game.levelIndex] || this.backdrops[0];
 
       ctx.save();
-      if (game.shakeTime > 0) {
+      if (game.shakeTime > 0 && !game.progress.reducedMotion) {
         const mag = 7 * (game.shakeTime / 0.32);
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
@@ -2000,7 +2010,7 @@
       }
       this.drawFinishLine(ctx, level, game.globalTime, !game.areAllTargetsCollected());
       this.drawRover(ctx, game.rover, game.state);
-      game.particles.draw(ctx);
+      if (!game.progress.reducedMotion) game.particles.draw(ctx);
 
       ctx.restore();
 
@@ -3166,7 +3176,7 @@
       ctx.fillStyle = "rgba(3, 7, 18, 0.72)";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-      const card = { x: WIDTH / 2 - 245, y: 154, w: 490, h: 390 };
+      const card = { x: WIDTH / 2 - 245, y: 126, w: 490, h: 468 };
       ctx.fillStyle = "rgba(15, 23, 42, 0.97)";
       ctx.strokeStyle = game.currentLevel.theme.hudAccent;
       ctx.lineWidth = 2;
@@ -3186,6 +3196,7 @@
       const options = [
         { label: "Resume Race", action: () => game.resumeFromPause() },
         { label: `Restart Level ${game.currentLevel.id}`, action: () => game.restartLevel(game.levelIndex) },
+        { label: `Reduced Motion: ${game.progress.reducedMotion ? "ON" : "OFF"}`, action: () => game.toggleReducedMotion() },
         { label: "Return to Title", action: () => game.openTitle() }
       ];
       options.forEach((option, idx) => {
@@ -3522,6 +3533,10 @@
       this.progress.setMuted(muted);
     }
 
+    toggleReducedMotion() {
+      this.progress.setReducedMotion(!this.progress.reducedMotion);
+    }
+
     toggleFullscreen() {
       const shell = this.input.canvas.closest(".game-shell") || this.input.canvas;
       if (document.fullscreenElement) {
@@ -3568,10 +3583,11 @@
         if (code === "Escape" || code === "KeyP") {
           this.resumeFromPause();
         } else if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.pauseSelection = (this.pauseSelection + 1) % 3;
+          this.pauseSelection = (this.pauseSelection + 1) % 4;
         } else if (code === "Enter" || code === "Space") {
           if (this.pauseSelection === 0) this.resumeFromPause();
           else if (this.pauseSelection === 1) this.restartLevel(this.levelIndex);
+          else if (this.pauseSelection === 2) this.toggleReducedMotion();
           else this.openTitle();
         } else if (code === "KeyM") {
           this.toggleMute();
