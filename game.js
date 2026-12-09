@@ -3500,6 +3500,16 @@
       this.bannerColor = "#34d399";
       this.lastFrameTime = performance.now();
 
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && this.state === "playing") {
+          this.pauseReturnState = "playing";
+          this.pauseSelection = 0;
+          this.input.jumpPressed = false;
+          this.input.clearOverlayButtons();
+          this.state = "paused";
+        }
+      });
+
       requestAnimationFrame((ts) => this.loop(ts));
     }
 
