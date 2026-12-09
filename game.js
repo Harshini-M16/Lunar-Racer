@@ -1090,17 +1090,20 @@
 
     recordCompletion(levelId, timeSec) {
       const key = String(levelId);
+      let newBest = false;
       if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec > 0) {
         const medalRank = timeSec <= 6 ? 3 : (timeSec <= 10 ? 2 : 1);
         this.bestMedals[key] = Math.max(this.bestMedals[key] || 0, medalRank);
         if (this.bestTimes[key] === undefined || timeSec < this.bestTimes[key]) {
           this.bestTimes[key] = Number(timeSec.toFixed(2));
+          newBest = true;
         }
       }
       if (levelId >= this.unlockedLevel && levelId < this.totalLevels) {
         this.unlockedLevel = levelId + 1;
       }
       this.save();
+      return newBest;
     }
 
     isUnlocked(levelId) {
@@ -3116,7 +3119,8 @@
         const medalColor = medalName === "GOLD" ? "#facc15" : (medalName === "SILVER" ? "#cbd5e1" : "#fb923c");
         ctx.fillStyle = medalColor;
         ctx.font = "800 12px 'Segoe UI', sans-serif";
-        ctx.fillText(`${medalName} MEDAL  •  GOLD ≤ 6s  •  SILVER ≤ 10s`, WIDTH / 2, cardY + 128);
+        const recordLabel = game.newBestTime ? " • NEW RECORD!" : "";
+        ctx.fillText(`${medalName} MEDAL${recordLabel}  •  GOLD ≤ 6s  •  SILVER ≤ 10s`, WIDTH / 2, cardY + 128);
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "600 12px 'Segoe UI', sans-serif";
         ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 148);
@@ -3524,6 +3528,7 @@
       this.bannerTimer = 0;
       this.bannerText = "";
       this.bannerColor = "#34d399";
+      this.newBestTime = false;
       this.lastFrameTime = performance.now();
 
       document.addEventListener("visibilitychange", () => {
@@ -3790,6 +3795,7 @@
       this.input.jumpPressed = false;
       this.state = "ready";
       this.countdownRemaining = 0;
+      this.newBestTime = false;
       this.elapsedTime = 0;
       this.endTimer = 0;
       this.shakeTime = 0;
@@ -3870,7 +3876,7 @@
             this.audio.crash();
           },
           onWin: () => {
-            this.progress.recordCompletion(this.currentLevel.id, this.elapsedTime);
+            this.newBestTime = this.progress.recordCompletion(this.currentLevel.id, this.elapsedTime);
             this.state = "complete";
             this.endTimer = 0;
             this.audio.win();
