@@ -18,7 +18,7 @@ Open `index.html` in a modern browser, or publish the repository with GitHub Pag
 | Accelerate | Right Arrow / D / gamepad left stick right or RT |
 | Brake | Left Arrow / A / gamepad left stick left or LT |
 | Jump | Space / W / Up Arrow / gamepad A |
-| Pause or resume | Esc / on-screen Pause button |
+| Pause or resume | Esc / P / on-screen Pause button |
 | Restart level | R |
 | Toggle fullscreen | F |
 | Toggle sound | M / SFX button |

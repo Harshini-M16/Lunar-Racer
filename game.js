@@ -1312,6 +1312,8 @@
           }
           if (e.code === "Escape") {
             this.callbacks.onPauseToggle();
+          } else if (e.code === "KeyP") {
+            this.callbacks.onPauseToggle();
           } else if (e.code === "KeyR") {
             this.callbacks.onRestartCurrent(true);
           } else if (e.code === "KeyM") {
