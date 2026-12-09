@@ -2062,6 +2062,14 @@
         return;
       }
 
+      if (game.state === "stats") {
+        input.muteBtnRect = null;
+        input.menuBtnRect = null;
+        input.clearOverlayButtons();
+        this.drawStatsScreen(ctx, game, input);
+        return;
+      }
+
       const level = game.currentLevel;
       const backdrop = this.backdrops[game.levelIndex] || this.backdrops[0];
 
@@ -3343,9 +3351,9 @@
       // Center Title Card
       ctx.save();
       const cardW = 540;
-      const cardH = 330;
+      const cardH = 410;
       const cardX = (WIDTH - cardW) / 2;
-      const cardY = 128;
+      const cardY = 102;
 
       ctx.fillStyle = "rgba(10, 16, 32, 0.88)";
       ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
@@ -3381,16 +3389,23 @@
         {
           id: "title-start",
           label: startLabel,
-          y: cardY + 168,
+          y: cardY + 152,
           onClick: () => game.startFromTitle(),
           onHover: () => { game.titleSelection = 0; }
         },
         {
           id: "title-select",
           label: "Level Select",
-          y: cardY + 228,
+          y: cardY + 210,
           onClick: () => game.openLevelSelect(),
           onHover: () => { game.titleSelection = 1; }
+        },
+        {
+          id: "title-stats",
+          label: "Career Stats",
+          y: cardY + 268,
+          onClick: () => game.openStats(),
+          onHover: () => { game.titleSelection = 2; }
         }
       ];
 
@@ -3416,7 +3431,78 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 306);
+      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 386);
+      ctx.restore();
+    }
+
+    drawStatsScreen(ctx, game, input) {
+      const theme = LEVELS[0].theme;
+      this.drawSpaceSky(ctx, theme, this.backdrops[0], game.globalTime);
+      this.drawDistantMountains(ctx, theme, this.backdrops[0]);
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 7, 15, 0.48)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const panel = { x: WIDTH / 2 - 310, y: 110, w: 620, h: 500 };
+      ctx.fillStyle = "rgba(10, 16, 32, 0.94)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(panel.x, panel.y, panel.w, panel.h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      const completed = Object.keys(game.progress.bestTimes).length;
+      const crashes = Object.values(game.progress.crashCounts).reduce((sum, count) => sum + count, 0);
+      const golds = Object.values(game.progress.bestMedals).filter((rank) => rank === 3).length;
+      const silvers = Object.values(game.progress.bestMedals).filter((rank) => rank === 2).length;
+      const best = Object.values(game.progress.bestTimes).length
+        ? Math.min(...Object.values(game.progress.bestTimes))
+        : null;
+      const rows = [
+        ["LEVELS COMPLETED", `${completed} / ${LEVELS.length}`],
+        ["GOLD MEDALS", `${golds}`],
+        ["SILVER MEDALS", `${silvers}`],
+        ["TOTAL CRASHES", `${crashes}`],
+        ["FASTEST LEVEL TIME", best === null ? "—" : `${best.toFixed(2)}s`]
+      ];
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 30px 'Segoe UI', sans-serif";
+      ctx.fillText("CAREER STATS", WIDTH / 2, panel.y + 52);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 13px 'Segoe UI', sans-serif";
+      ctx.fillText(completed ? "Your saved Lunar Racer records" : "Complete a race to start your record book", WIDTH / 2, panel.y + 78);
+
+      rows.forEach(([label, value], idx) => {
+        const rowY = panel.y + 112 + idx * 58;
+        ctx.fillStyle = "rgba(30, 41, 59, 0.82)";
+        ctx.beginPath();
+        ctx.roundRect(panel.x + 54, rowY, panel.w - 108, 44, 9);
+        ctx.fill();
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 13px 'Segoe UI', sans-serif";
+        ctx.fillText(label, panel.x + 72, rowY + 27);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 15px 'Segoe UI', sans-serif";
+        ctx.fillText(value, panel.x + panel.w - 72, rowY + 28);
+      });
+
+      const backRect = { x: WIDTH / 2 - 130, y: panel.y + panel.h - 62, w: 260, h: 42 };
+      input.menuHitboxes.push({ id: "stats-back", rect: backRect, onClick: () => game.openTitle() });
+      ctx.fillStyle = input.hoverMenuItemId === "stats-back" ? "#0369a1" : "rgba(30, 41, 59, 0.92)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(backRect.x, backRect.y, backRect.w, backRect.h, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 14px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Back to Title (Esc)", WIDTH / 2, backRect.y + 26);
       ctx.restore();
     }
 
@@ -3670,6 +3756,11 @@
       this.state = "levelSelect";
     }
 
+    openStats() {
+      this.input.clearOverlayButtons();
+      this.state = "stats";
+    }
+
     startFromTitle() {
       this.audio.unlock();
       const targetIdx = Math.min(LEVELS.length - 1, Math.max(0, this.progress.unlockedLevel - 1));
@@ -3700,12 +3791,20 @@
 
       if (this.state === "title") {
         if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.titleSelection = this.titleSelection === 0 ? 1 : 0;
+          this.titleSelection = (this.titleSelection + 1) % 3;
         } else if (code === "Enter" || code === "Space") {
           if (this.titleSelection === 0) this.startFromTitle();
-          else this.openLevelSelect();
+          else if (this.titleSelection === 1) this.openLevelSelect();
+          else this.openStats();
         } else if (code === "KeyM") {
           this.toggleMute();
+        }
+        return true;
+      }
+
+      if (this.state === "stats") {
+        if (code === "Escape" || code === "Backspace" || code === "KeyB" || code === "Enter" || code === "Space") {
+          this.openTitle();
         }
         return true;
       }
