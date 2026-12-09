@@ -2991,6 +2991,13 @@
       ctx.font = "600 11px 'Segoe UI', sans-serif";
       ctx.fillText(level.gravityLabel, 32, 57);
 
+      const personalBest = game.progress.getBestTime(level.id);
+      if (personalBest !== null) {
+        ctx.fillStyle = "#86efac";
+        ctx.font = "700 11px 'Segoe UI', sans-serif";
+        ctx.fillText(`BEST ${personalBest.toFixed(2)}s`, 250, 57);
+      }
+
       const hasTargets = Boolean(level.targets);
       const pillX = hasTargets ? 318 : 356;
       const pillW = hasTargets ? 420 : 488;
