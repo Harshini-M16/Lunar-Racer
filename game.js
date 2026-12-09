@@ -1176,6 +1176,11 @@
           e.preventDefault();
         }
         if (!this.keys.has(e.code)) {
+          if (e.code === "KeyF") {
+            this.callbacks.onToggleFullscreen();
+            this.keys.add(e.code);
+            return;
+          }
           if (this.callbacks.onMenuKeyDown(e.code)) {
             this.keys.add(e.code);
             return;
@@ -3152,7 +3157,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   Click to Navigate", WIDTH / 2, cardY + 306);
+      ctx.fillText("↑/↓: Select   •   Enter/Space: Confirm   •   F: Fullscreen", WIDTH / 2, cardY + 306);
       ctx.restore();
     }
 
@@ -3284,7 +3289,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("Arrows / WASD: Navigate   •   Enter / Space: Launch   •   Esc: Title", WIDTH / 2, panelY + panelH - 8);
+      ctx.fillText("Arrows / WASD: Navigate   •   Enter / Space: Launch   •   F: Fullscreen", WIDTH / 2, panelY + panelH - 8);
       ctx.restore();
     }
   }
@@ -3303,6 +3308,7 @@
         onRestartCurrent: (immediate) => this.handleRestartCurrent(immediate),
         onEndAction: () => this.handleEndKeyboardAction(),
         onPrimaryButton: () => this.handlePrimaryButton(),
+        onToggleFullscreen: () => this.toggleFullscreen(),
         onSecondaryButton: () => {
           this.audio.unlock();
           this.restartLevel(this.levelIndex);
@@ -3332,6 +3338,15 @@
 
     get currentLevel() {
       return LEVELS[this.levelIndex];
+    }
+
+    toggleFullscreen() {
+      const shell = this.input.canvas.closest(".game-shell") || this.input.canvas;
+      if (document.fullscreenElement) {
+        document.exitFullscreen()?.catch(() => {});
+      } else if (shell.requestFullscreen) {
+        shell.requestFullscreen()?.catch(() => {});
+      }
     }
 
     areAllTargetsCollected() {
