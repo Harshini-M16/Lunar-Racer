@@ -1,0 +1,10 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Debug and generated output
+*.log
+coverage/
+dist/
+node_modules/
