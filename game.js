@@ -1006,6 +1006,7 @@
       this.unlockedLevel = 1;
       this.bestTimes = {};
       this.bestMedals = {};
+      this.bestTopSpeeds = {};
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
@@ -1016,6 +1017,7 @@
       this.unlockedLevel = 1;
       this.bestTimes = {};
       this.bestMedals = {};
+      this.bestTopSpeeds = {};
       this.muted = false;
       this.reducedMotion = false;
       this.volume = 0.7;
@@ -1052,6 +1054,14 @@
             }
           }
         }
+        if (parsed.bestTopSpeeds && typeof parsed.bestTopSpeeds === "object" && !Array.isArray(parsed.bestTopSpeeds)) {
+          for (let id = 1; id <= this.totalLevels; id++) {
+            const speed = parsed.bestTopSpeeds[String(id)];
+            if (typeof speed === "number" && Number.isFinite(speed) && speed >= 0) {
+              this.bestTopSpeeds[String(id)] = speed;
+            }
+          }
+        }
         for (let id = 1; id <= this.totalLevels; id++) {
           const key = String(id);
           if (this.bestMedals[key] === undefined && this.bestTimes[key] !== undefined) {
@@ -1063,6 +1073,7 @@
         this.unlockedLevel = 1;
         this.bestTimes = {};
         this.bestMedals = {};
+        this.bestTopSpeeds = {};
         this.muted = false;
         this.reducedMotion = false;
         this.volume = 0.7;
@@ -1078,6 +1089,7 @@
             unlockedLevel: this.unlockedLevel,
             bestTimes: this.bestTimes,
             bestMedals: this.bestMedals,
+            bestTopSpeeds: this.bestTopSpeeds,
             muted: this.muted,
             reducedMotion: this.reducedMotion,
             volume: this.volume
@@ -1088,7 +1100,7 @@
       }
     }
 
-    recordCompletion(levelId, timeSec) {
+    recordCompletion(levelId, timeSec, topSpeed = 0) {
       const key = String(levelId);
       let newBest = false;
       if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec > 0) {
@@ -1098,6 +1110,9 @@
           this.bestTimes[key] = Number(timeSec.toFixed(2));
           newBest = true;
         }
+      }
+      if (typeof topSpeed === "number" && Number.isFinite(topSpeed) && topSpeed >= 0) {
+        this.bestTopSpeeds[key] = Math.max(this.bestTopSpeeds[key] || 0, Number(topSpeed.toFixed(2)));
       }
       if (levelId >= this.unlockedLevel && levelId < this.totalLevels) {
         this.unlockedLevel = levelId + 1;
@@ -1112,6 +1127,10 @@
 
     getBestTime(levelId) {
       return this.bestTimes[String(levelId)] ?? null;
+    }
+
+    getBestTopSpeed(levelId) {
+      return this.bestTopSpeeds[String(levelId)] ?? null;
     }
 
     getBestMedal(levelId) {
@@ -3123,7 +3142,9 @@
         ctx.fillText(`${medalName} MEDAL${recordLabel}  •  GOLD ≤ 6s  •  SILVER ≤ 10s`, WIDTH / 2, cardY + 128);
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "600 12px 'Segoe UI', sans-serif";
-        ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 148);
+        ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     RUN TOP: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 143);
+        const bestSpeedKmh = Math.round((game.progress.getBestTopSpeed(game.currentLevel.id) || 0) * 0.18);
+        ctx.fillText(`PERSONAL BEST SPEED: ${bestSpeedKmh} km/h`, WIDTH / 2, cardY + 158);
       } else {
         ctx.fillText(`TIME: ${game.elapsedTime.toFixed(2)}s     •     TOP SPEED: ${topSpeedKmh} km/h`, WIDTH / 2, cardY + 141);
       }
@@ -3876,7 +3897,11 @@
             this.audio.crash();
           },
           onWin: () => {
-            this.newBestTime = this.progress.recordCompletion(this.currentLevel.id, this.elapsedTime);
+            this.newBestTime = this.progress.recordCompletion(
+              this.currentLevel.id,
+              this.elapsedTime,
+              this.rover.topSpeedReached
+            );
             this.state = "complete";
             this.endTimer = 0;
             this.audio.win();
