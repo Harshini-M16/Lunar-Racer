@@ -3311,13 +3311,23 @@
       ];
       options.forEach((option, idx) => {
         const rect = { x: WIDTH / 2 - 165, y: card.y + 112 + idx * 58, w: 330, h: 46 };
-        const selected = game.pauseSelection === idx || input.hoverMenuItemId === `pause-${idx}`;
-        input.menuHitboxes.push({
-          id: `pause-${idx}`,
-          rect,
-          onClick: option.action,
-          onHover: () => { game.pauseSelection = idx; }
-        });
+        const hoverVolume = idx === 3 && input.hoverMenuItemId && input.hoverMenuItemId.startsWith("pause-3-");
+        const selected = game.pauseSelection === idx || input.hoverMenuItemId === `pause-${idx}` || hoverVolume;
+        if (idx === 3) {
+          const minusRect = { x: rect.x + 12, y: rect.y + 5, w: 36, h: 36 };
+          const plusRect = { x: rect.x + rect.w - 48, y: rect.y + 5, w: 36, h: 36 };
+          input.menuHitboxes.push(
+            { id: "pause-3-minus", rect: minusRect, onClick: () => game.adjustVolume(-0.1), onHover: () => { game.pauseSelection = 3; } },
+            { id: "pause-3-plus", rect: plusRect, onClick: () => game.adjustVolume(0.1), onHover: () => { game.pauseSelection = 3; } }
+          );
+        } else {
+          input.menuHitboxes.push({
+            id: `pause-${idx}`,
+            rect,
+            onClick: option.action,
+            onHover: () => { game.pauseSelection = idx; }
+          });
+        }
 
         ctx.fillStyle = selected ? "#0369a1" : "rgba(30, 41, 59, 0.92)";
         ctx.strokeStyle = selected ? "#38bdf8" : "rgba(148, 163, 184, 0.32)";
@@ -3326,6 +3336,18 @@
         ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 10);
         ctx.fill();
         ctx.stroke();
+
+        if (idx === 3) {
+          for (const [buttonRect, label] of [[{ x: rect.x + 12, y: rect.y + 5, w: 36, h: 36 }, "−"], [{ x: rect.x + rect.w - 48, y: rect.y + 5, w: 36, h: 36 }, "+"]]) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+            ctx.beginPath();
+            ctx.roundRect(buttonRect.x, buttonRect.y, buttonRect.w, buttonRect.h, 8);
+            ctx.fill();
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = "800 19px 'Segoe UI', sans-serif";
+            ctx.fillText(label, buttonRect.x + buttonRect.w / 2, buttonRect.y + 25);
+          }
+        }
 
         ctx.fillStyle = "#f8fafc";
         ctx.font = "700 15px 'Segoe UI', sans-serif";
