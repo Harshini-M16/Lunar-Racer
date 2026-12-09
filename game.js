@@ -1008,6 +1008,7 @@
       this.bestMedals = {};
       this.muted = false;
       this.reducedMotion = false;
+      this.volume = 0.7;
       this.load();
     }
 
@@ -1017,6 +1018,7 @@
       this.bestMedals = {};
       this.muted = false;
       this.reducedMotion = false;
+      this.volume = 0.7;
       try {
         if (typeof window === "undefined" || !window.localStorage) return;
         const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1029,6 +1031,9 @@
         }
         if (typeof parsed.muted === "boolean") this.muted = parsed.muted;
         if (typeof parsed.reducedMotion === "boolean") this.reducedMotion = parsed.reducedMotion;
+        if (typeof parsed.volume === "number" && Number.isFinite(parsed.volume)) {
+          this.volume = Math.max(0, Math.min(1, parsed.volume));
+        }
 
         if (parsed.bestTimes && typeof parsed.bestTimes === "object" && !Array.isArray(parsed.bestTimes)) {
           for (let id = 1; id <= this.totalLevels; id++) {
@@ -1060,6 +1065,7 @@
         this.bestMedals = {};
         this.muted = false;
         this.reducedMotion = false;
+        this.volume = 0.7;
       }
     }
 
@@ -1073,7 +1079,8 @@
             bestTimes: this.bestTimes,
             bestMedals: this.bestMedals,
             muted: this.muted,
-            reducedMotion: this.reducedMotion
+            reducedMotion: this.reducedMotion,
+            volume: this.volume
           })
         );
       } catch (_) {
@@ -1121,12 +1128,18 @@
       this.reducedMotion = Boolean(enabled);
       this.save();
     }
+
+    setVolume(volume) {
+      this.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+      this.save();
+    }
   }
 
   class AudioFX {
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.volume = 0.7;
     }
 
     unlock() {
@@ -1156,7 +1169,7 @@
         osc.type = type;
         osc.frequency.setValueAtTime(startFreq, now);
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-        gain.gain.setValueAtTime(volume, now);
+        gain.gain.setValueAtTime(volume * this.volume, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
         gain.connect(this.ctx.destination);
@@ -3176,7 +3189,7 @@
       ctx.fillStyle = "rgba(3, 7, 18, 0.72)";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-      const card = { x: WIDTH / 2 - 245, y: 126, w: 490, h: 468 };
+      const card = { x: WIDTH / 2 - 245, y: 94, w: 490, h: 532 };
       ctx.fillStyle = "rgba(15, 23, 42, 0.97)";
       ctx.strokeStyle = game.currentLevel.theme.hudAccent;
       ctx.lineWidth = 2;
@@ -3197,10 +3210,11 @@
         { label: "Resume Race", action: () => game.resumeFromPause() },
         { label: `Restart Level ${game.currentLevel.id}`, action: () => game.restartLevel(game.levelIndex) },
         { label: `Reduced Motion: ${game.progress.reducedMotion ? "ON" : "OFF"}`, action: () => game.toggleReducedMotion() },
+        { label: `SFX Volume: ${Math.round(game.progress.volume * 100)}%`, action: () => game.adjustVolume(0.1) },
         { label: "Return to Title", action: () => game.openTitle() }
       ];
       options.forEach((option, idx) => {
-        const rect = { x: WIDTH / 2 - 165, y: card.y + 112 + idx * 62, w: 330, h: 48 };
+        const rect = { x: WIDTH / 2 - 165, y: card.y + 112 + idx * 58, w: 330, h: 46 };
         const selected = game.pauseSelection === idx || input.hoverMenuItemId === `pause-${idx}`;
         input.menuHitboxes.push({
           id: `pause-${idx}`,
@@ -3224,7 +3238,7 @@
 
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 12px 'Segoe UI', sans-serif";
-      ctx.fillText("↑ / ↓: Select   •   Enter: Confirm   •   Esc: Resume", WIDTH / 2, card.y + card.h - 18);
+      ctx.fillText("↑ / ↓: Select   •   ← / →: Adjust volume   •   Esc: Resume", WIDTH / 2, card.y + card.h - 18);
       ctx.restore();
     }
 
@@ -3476,6 +3490,7 @@
       this.progress = new ProgressStore(LEVELS.length);
       this.audio = new AudioFX();
       this.audio.muted = this.progress.muted;
+      this.audio.volume = this.progress.volume;
       this.particles = new ParticleSystem();
       this.rover = new Rover(this.currentLevel);
       this.renderer = new Renderer(canvas);
@@ -3537,6 +3552,11 @@
       this.progress.setReducedMotion(!this.progress.reducedMotion);
     }
 
+    adjustVolume(delta) {
+      this.progress.setVolume(Math.round((this.progress.volume + delta) * 10) / 10);
+      this.audio.volume = this.progress.volume;
+    }
+
     toggleFullscreen() {
       const shell = this.input.canvas.closest(".game-shell") || this.input.canvas;
       if (document.fullscreenElement) {
@@ -3583,11 +3603,16 @@
         if (code === "Escape" || code === "KeyP") {
           this.resumeFromPause();
         } else if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
-          this.pauseSelection = (this.pauseSelection + 1) % 4;
+          this.pauseSelection = (this.pauseSelection + 1) % 5;
+        } else if (this.pauseSelection === 3 && (code === "ArrowLeft" || code === "KeyA")) {
+          this.adjustVolume(-0.1);
+        } else if (this.pauseSelection === 3 && (code === "ArrowRight" || code === "KeyD")) {
+          this.adjustVolume(0.1);
         } else if (code === "Enter" || code === "Space") {
           if (this.pauseSelection === 0) this.resumeFromPause();
           else if (this.pauseSelection === 1) this.restartLevel(this.levelIndex);
           else if (this.pauseSelection === 2) this.toggleReducedMotion();
+          else if (this.pauseSelection === 3) this.adjustVolume(0.1);
           else this.openTitle();
         } else if (code === "KeyM") {
           this.toggleMute();
