@@ -24,6 +24,7 @@ Open `index.html` in a modern browser, or publish the repository with GitHub Pag
 | Toggle sound | M / SFX button |
 
 Touch devices show on-screen Brake, Drive, and Jump controls. The pause menu includes reduced-motion and sound-volume settings.
+Gamepad D-pad or left stick navigates menus, A confirms, and Start pauses or resumes during a race.
 
 ## Levels
 
