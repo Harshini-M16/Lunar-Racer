@@ -1181,7 +1181,7 @@
             return;
           }
           if (e.code === "Escape") {
-            this.callbacks.onOpenMenu();
+            this.callbacks.onPauseToggle();
           } else if (e.code === "KeyR") {
             this.callbacks.onRestartCurrent(true);
           } else if (e.code === "KeyM") {
@@ -1246,7 +1246,7 @@
           return;
         }
         if (this.menuBtnRect && this.pointInRect(pt, this.menuBtnRect)) {
-          this.callbacks.onOpenMenu();
+          this.callbacks.onPauseToggle();
           return;
         }
         if (this.muteBtnRect && this.pointInRect(pt, this.muteBtnRect)) {
@@ -1913,6 +1913,8 @@
         this.drawReadyHint(ctx, level, game.globalTime);
       } else if (game.state === "crashed" || game.state === "complete") {
         this.drawEndOverlay(ctx, game, input);
+      } else if (game.state === "paused") {
+        this.drawPauseOverlay(ctx, game, input);
       }
     }
 
@@ -2835,7 +2837,10 @@
       ctx.stroke();
 
       ctx.fillStyle = "#e2e8f0";
-      ctx.fillText("MENU", menuRect.x + menuRect.w / 2, 46);
+      const menuLabel = game.state === "paused"
+        ? "RESUME"
+        : ((game.state === "ready" || game.state === "playing") ? "PAUSE" : "MENU");
+      ctx.fillText(menuLabel, menuRect.x + menuRect.w / 2, 46);
 
       ctx.restore();
     }
@@ -2985,6 +2990,62 @@
         ctx.fillText("Restart Level (R / Space)", WIDTH / 2, primaryBtn.y + 27);
       }
 
+      ctx.restore();
+    }
+
+    drawPauseOverlay(ctx, game, input) {
+      ctx.save();
+      ctx.fillStyle = "rgba(3, 7, 18, 0.72)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const card = { x: WIDTH / 2 - 245, y: 154, w: 490, h: 390 };
+      ctx.fillStyle = "rgba(15, 23, 42, 0.97)";
+      ctx.strokeStyle = game.currentLevel.theme.hudAccent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(card.x, card.y, card.w, card.h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 30px 'Segoe UI', sans-serif";
+      ctx.fillText("GAME PAUSED", WIDTH / 2, card.y + 54);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 14px 'Segoe UI', sans-serif";
+      ctx.fillText("Your race is paused. Choose what to do next.", WIDTH / 2, card.y + 82);
+
+      const options = [
+        { label: "Resume Race", action: () => game.resumeFromPause() },
+        { label: `Restart Level ${game.currentLevel.id}`, action: () => game.restartLevel(game.levelIndex) },
+        { label: "Return to Title", action: () => game.openTitle() }
+      ];
+      options.forEach((option, idx) => {
+        const rect = { x: WIDTH / 2 - 165, y: card.y + 112 + idx * 62, w: 330, h: 48 };
+        const selected = game.pauseSelection === idx || input.hoverMenuItemId === `pause-${idx}`;
+        input.menuHitboxes.push({
+          id: `pause-${idx}`,
+          rect,
+          onClick: option.action,
+          onHover: () => { game.pauseSelection = idx; }
+        });
+
+        ctx.fillStyle = selected ? "#0369a1" : "rgba(30, 41, 59, 0.92)";
+        ctx.strokeStyle = selected ? "#38bdf8" : "rgba(148, 163, 184, 0.32)";
+        ctx.lineWidth = selected ? 2 : 1;
+        ctx.beginPath();
+        ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 15px 'Segoe UI', sans-serif";
+        ctx.fillText(option.label, WIDTH / 2, rect.y + 30);
+      });
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 12px 'Segoe UI', sans-serif";
+      ctx.fillText("↑ / ↓: Select   •   Enter: Confirm   •   Esc: Resume", WIDTH / 2, card.y + card.h - 18);
       ctx.restore();
     }
 
@@ -3238,7 +3299,7 @@
       this.renderer = new Renderer(canvas);
       this.input = new InputHandler(canvas, {
         onMenuKeyDown: (code) => this.handleMenuKeyDown(code),
-        onOpenMenu: () => this.openLevelSelect(),
+        onPauseToggle: () => this.togglePause(),
         onRestartCurrent: (immediate) => this.handleRestartCurrent(immediate),
         onEndAction: () => this.handleEndKeyboardAction(),
         onPrimaryButton: () => this.handlePrimaryButton(),
@@ -3249,9 +3310,11 @@
         onToggleMute: () => this.audio.toggleMute()
       });
 
-      this.state = "title"; // "title" | "levelSelect" | "ready" | "playing" | "crashed" | "complete"
+      this.state = "title"; // "title" | "levelSelect" | "ready" | "playing" | "paused" | "crashed" | "complete"
       this.titleSelection = 0;
       this.levelSelectIndex = Math.max(0, this.progress.unlockedLevel - 1);
+      this.pauseSelection = 0;
+      this.pauseReturnState = "playing";
       this.elapsedTime = 0;
       this.globalTime = 0;
       this.endTimer = 0;
@@ -3304,6 +3367,21 @@
     }
 
     handleMenuKeyDown(code) {
+      if (this.state === "paused") {
+        if (code === "Escape" || code === "KeyP") {
+          this.resumeFromPause();
+        } else if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
+          this.pauseSelection = (this.pauseSelection + 1) % 3;
+        } else if (code === "Enter" || code === "Space") {
+          if (this.pauseSelection === 0) this.resumeFromPause();
+          else if (this.pauseSelection === 1) this.restartLevel(this.levelIndex);
+          else this.openTitle();
+        } else if (code === "KeyM") {
+          this.audio.toggleMute();
+        }
+        return true;
+      }
+
       if (this.state === "title") {
         if (code === "ArrowUp" || code === "KeyW" || code === "ArrowDown" || code === "KeyS" || code === "Tab") {
           this.titleSelection = this.titleSelection === 0 ? 1 : 0;
@@ -3358,6 +3436,28 @@
       }
 
       return false;
+    }
+
+    togglePause() {
+      if (this.state === "paused") {
+        this.resumeFromPause();
+      } else if (this.state === "ready" || this.state === "playing") {
+        this.pauseReturnState = this.state;
+        this.pauseSelection = 0;
+        this.input.jumpPressed = false;
+        this.input.clearOverlayButtons();
+        this.state = "paused";
+      } else {
+        this.openLevelSelect();
+      }
+    }
+
+    resumeFromPause() {
+      if (this.state !== "paused") return;
+      this.state = this.pauseReturnState === "ready" ? "ready" : "playing";
+      this.input.keys.clear();
+      this.input.jumpPressed = false;
+      this.input.clearOverlayButtons();
     }
 
     handleRestartCurrent(immediate) {
@@ -3459,6 +3559,8 @@
     }
 
     update(dt) {
+      if (this.state === "paused") return;
+
       this.globalTime += dt;
       if (this.shakeTime > 0) {
         this.shakeTime = Math.max(0, this.shakeTime - dt);
