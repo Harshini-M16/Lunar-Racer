@@ -3398,6 +3398,22 @@
         cardY + 136
       );
 
+      const progressBar = { x: WIDTH / 2 - 130, y: cardY + 143, w: 260, h: 7 };
+      ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
+      ctx.beginPath();
+      ctx.roundRect(progressBar.x, progressBar.y, progressBar.w, progressBar.h, 4);
+      ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(
+        progressBar.x,
+        progressBar.y,
+        progressBar.w * (completedCount / LEVELS.length),
+        progressBar.h,
+        4
+      );
+      ctx.fill();
+
       const startLabel = game.progress.unlockedLevel > 1
         ? `Continue (Level ${game.progress.unlockedLevel})`
         : "Start Game";
