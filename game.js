@@ -3520,7 +3520,7 @@
       ctx.fillStyle = "rgba(4, 7, 15, 0.48)";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-      const panel = { x: WIDTH / 2 - 310, y: 110, w: 620, h: 500 };
+      const panel = { x: WIDTH / 2 - 310, y: 60, w: 620, h: 600 };
       ctx.fillStyle = "rgba(10, 16, 32, 0.94)";
       ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
       ctx.lineWidth = 2;
@@ -3533,24 +3533,30 @@
       const crashes = Object.values(game.progress.crashCounts).reduce((sum, count) => sum + count, 0);
       const golds = Object.values(game.progress.bestMedals).filter((rank) => rank === 3).length;
       const silvers = Object.values(game.progress.bestMedals).filter((rank) => rank === 2).length;
-      const best = Object.values(game.progress.bestTimes).length
-        ? Math.min(...Object.values(game.progress.bestTimes))
+      const bestTimes = Object.values(game.progress.bestTimes);
+      const bestSpeeds = Object.values(game.progress.bestTopSpeeds);
+      const fastest = bestTimes.length
+        ? Math.min(...bestTimes)
         : null;
+      const combined = bestTimes.length ? bestTimes.reduce((sum, time) => sum + time, 0) : null;
+      const fastestSpeed = bestSpeeds.length ? Math.max(...bestSpeeds) : null;
       const rows = [
         ["LEVELS COMPLETED", `${completed} / ${LEVELS.length}`],
         ["GOLD MEDALS", `${golds}`],
         ["SILVER MEDALS", `${silvers}`],
         ["TOTAL CRASHES", `${crashes}`],
-        ["FASTEST LEVEL TIME", best === null ? "—" : `${best.toFixed(2)}s`]
+        ["FASTEST LEVEL TIME", fastest === null ? "—" : `${fastest.toFixed(2)}s`],
+        ["COMBINED COMPLETED PBs", combined === null ? "—" : `${combined.toFixed(2)}s`],
+        ["FASTEST RECORDED SPEED", fastestSpeed === null ? "—" : `${Math.round(fastestSpeed * 0.18)} km/h`]
       ];
 
       ctx.textAlign = "center";
       ctx.fillStyle = "#f8fafc";
       ctx.font = "800 30px 'Segoe UI', sans-serif";
-      ctx.fillText("CAREER STATS", WIDTH / 2, panel.y + 52);
+      ctx.fillText("CAREER STATS", WIDTH / 2, panel.y + 48);
       ctx.fillStyle = "#94a3b8";
       ctx.font = "500 13px 'Segoe UI', sans-serif";
-      ctx.fillText(completed ? "Your saved Lunar Racer records" : "Complete a race to start your record book", WIDTH / 2, panel.y + 78);
+      ctx.fillText(completed ? "Your saved Lunar Racer records" : "Complete a race to start your record book", WIDTH / 2, panel.y + 74);
 
       rows.forEach(([label, value], idx) => {
         const rowY = panel.y + 112 + idx * 58;
